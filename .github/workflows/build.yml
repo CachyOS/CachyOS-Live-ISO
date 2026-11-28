@@ -11,15 +11,20 @@ concurrency:
 
 # Set the repository variable CI_RUNNER=cachyos-actionserver to run on the
 # self-hosted runners; without it, jobs use GitHub-hosted runners.
+# On self-hosted runners the ISO is handed to the test jobs through
+# /srv/gha/liveiso/<run id> on the host instead of a 3 GB artifact download.
 jobs:
   build:
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     container:
       image: archlinux:base-devel
       options: --privileged
+      volumes:
+        - /srv/gha/liveiso:/liveiso
     name: Build
     outputs:
       builddate: ${{ steps.date.outputs.builddate }}
+      local_iso: ${{ steps.local.outputs.local_iso }}
     steps:
       - name: Get build date
         id: date
@@ -58,12 +63,39 @@ jobs:
         run: |
           sudo -H -E -u builder ./buildiso.sh
 
+      - name: Keep ISO on the runner host
+        id: local
+        if: runner.environment == 'self-hosted'
+        run: |
+          # Drop ISOs of runs older than a day, then keep this one for the test jobs
+          find /liveiso -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec rm -rf {} +
+          dir="/liveiso/${GITHUB_RUN_ID}"
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          cp out/desktop/* "$dir/"
+          echo "local_iso=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload ISO to artifacts
         id: upload
+        if: steps.local.outputs.local_iso != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: cachyos-desktop-linux-${{ steps.date.outputs.builddate }}
           path: out/desktop/*
+
+  # Self-hosted only: upload the artifact next to the tests instead of before them
+  upload-iso:
+    name: Upload ISO
+    needs: build
+    if: needs.build.outputs.local_iso == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - name: Upload ISO to artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cachyos-desktop-linux-${{ needs.build.outputs.builddate }}
+          path: /srv/gha/liveiso/${{ github.run_id }}/*
+
   quicktest:
     name: Testing (${{ matrix.bootloader }} / ${{ matrix.filesystem }})
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -71,6 +103,8 @@ jobs:
     container:
       image: archlinux:base-devel
       options: --privileged
+      volumes:
+        - /srv/gha/liveiso:/liveiso:ro
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -110,8 +144,22 @@ jobs:
           repository: 'quickemu-project/quicktest'
           path: 'quicktest'
 
+      - name: Copy ISO from the runner host
+        id: local-iso
+        if: needs.build.outputs.local_iso == 'true' && runner.environment == 'self-hosted'
+        run: |
+          src="/liveiso/${GITHUB_RUN_ID}"
+          if [ -d "$src" ]; then
+            mkdir -p machines/cachyos-dailylive
+            cp "$src"/* machines/cachyos-dailylive/
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$src not found, downloading the artifact instead"
+          fi
+
       - name: Download ISO
         id: download
+        if: steps.local-iso.outputs.found != 'true'
         uses: actions/download-artifact@v4
         with:
           path: machines/cachyos-dailylive
