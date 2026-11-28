@@ -1,7 +1,10 @@
 #!/bin/bash
 # Generate settings.json for headless CLI installer testing
-# Usage: TEST_BOOTLOADER=grub TEST_FILESYSTEM=btrfs ./generate-installer-config.sh
+# Usage: TEST_BOOTLOADER=grub TEST_FILESYSTEM=btrfs generate-installer-config.sh [output_path]
 
+set -euo pipefail
+
+OUTPUT="${1:-settings.json}"
 BOOTLOADER="${TEST_BOOTLOADER:-grub}"
 FILESYSTEM="${TEST_FILESYSTEM:-btrfs}"
 DEVICE="${TEST_DEVICE:-/dev/vda}"
@@ -11,30 +14,15 @@ PASSWORD="${TEST_PASSWORD:-ILoveCandy}"
 KERNEL="${TEST_KERNEL:-linux-cachyos}"
 DESKTOP="${TEST_DESKTOP:-kde}"
 
-cat > settings.json << EOF
+cat > "$OUTPUT" << EOF
 {
-    "menus": 1,
+    "install_type": "simple",
     "headless_mode": true,
-    "server_mode": false,
+    "allow_auto_partition": true,
     "device": "${DEVICE}",
     "fs_name": "${FILESYSTEM}",
-    "partitions": [
-        {
-            "name": "${DEVICE}1",
-            "mountpoint": "/boot",
-            "size": "512M",
-            "type": "boot",
-            "fs_name": "vfat"
-        },
-        {
-            "name": "${DEVICE}2",
-            "mountpoint": "/",
-            "size": "100%",
-            "type": "root"
-        }
-    ],
     "hostname": "${HOSTNAME}",
-    "locale": "en_US",
+    "locale": "en_US.UTF-8",
     "xkbmap": "us",
     "timezone": "America/New_York",
     "user_name": "${USERNAME}",
@@ -47,4 +35,4 @@ cat > settings.json << EOF
 }
 EOF
 
-echo "Generated settings.json: bootloader=${BOOTLOADER} filesystem=${FILESYSTEM} device=${DEVICE}"
+echo "Generated ${OUTPUT}: bootloader=${BOOTLOADER} filesystem=${FILESYSTEM} device=${DEVICE}"

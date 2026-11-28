@@ -1,4 +1,4 @@
-# CachyOS CLI installer
+# CachyOS Calamares install
 
 # Language
 
@@ -6,13 +6,58 @@ TESSERACT_LANG="eng"
 
 # GRUB
 
-text_console_gnu_grub="GNU GRUB"
+text_console_gnu_grub="LTS Kernel"
 
 # Initial splash
 
-text_console_prompt_welcome="Welcome to CachyOS"
+text_console_prompt_welcome="Launch installer"
+text_console_prompt_login="localhost login"
+
+# Calamares Welcome
+
+text_calamares_welcome="Welcome to the CachyOS installer"
+
+# Calamares Language
+
+text_calamares_language="The system language will be set to"
+
+# Calamares Keyboard
+
+text_calamares_keyboard="Keyboard model"
+
+# Calamares Bootloader
+
+text_calamares_bootloader="Limine"
+
+# Calamares Partitions
+
+text_calamares_partitions="Manual partitioning"
+
+# Calamares Desktop
+
+text_calamares_desktop="Plasma Desktop"
+
+# Calamares Packages
+
+text_calamares_packages="Additional packages"
+
+# Calamares Users
+
+text_calamares_users="What name do you want to use to log in?"
+
+# Calamares Summary
+
+text_calamares_summary="This is an overview"
+
+# Calamares Install
+
+text_calamares_install="Continue with Installation"
+
+# Calamares Finished
+
+text_calamares_finished="All done"
 
 # CLI installer completion
 
-# something to remove later
-text_cli_install_summary="Your device"
+text_cli_install_done="CLI install completed"
+text_cli_install_failed="CLI install failed"
