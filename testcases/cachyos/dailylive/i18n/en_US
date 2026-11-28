@@ -56,3 +56,8 @@ text_calamares_install="Continue with Installation"
 # Calamares Finished
 
 text_calamares_finished="All done"
+
+# CLI installer completion
+
+text_cli_install_done="CLI install completed"
+text_cli_install_failed="CLI install failed"
