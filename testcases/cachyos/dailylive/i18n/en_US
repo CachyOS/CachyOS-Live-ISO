@@ -6,11 +6,11 @@ TESSERACT_LANG="eng"
 
 # GRUB
 
-text_console_gnu_grub="GNU GRUB"
+text_console_gnu_grub="LTS Kernel"
 
 # Initial splash
 
-text_console_prompt_welcome="Welcome to CachyOS"
+text_console_prompt_welcome="Launch installer"
 text_console_prompt_login="localhost login"
 
 # Calamares Welcome
@@ -31,7 +31,7 @@ text_calamares_bootloader="Limine"
 
 # Calamares Partitions
 
-text_calamares_partitions="Erase disk"
+text_calamares_partitions="Manual partitioning"
 
 # Calamares Desktop
 

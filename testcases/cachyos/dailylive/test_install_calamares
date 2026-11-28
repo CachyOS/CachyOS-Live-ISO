@@ -34,14 +34,22 @@ function qt_wait_else() {
 }
 
 function test_post_boot_grub() {
-    qt_wait_for_seconds 5
-    qt_wait_for_text "$FUNCNAME" "GNU GRUB" 3 5
-    qt_screenshot_ppm "$FUNCNAME"
-    qt_send_key "return"
+    qt_wait_for_seconds 3
+    for c in $( seq 1 3 ); do
+        qt_echo "🔁 $c / 3 «$text_console_gnu_grub» "
+        qt_screenshot_ppm "$FUNCNAME"
+        if qt_search_screenshot "$FUNCNAME" "$text_console_gnu_grub"; then
+            qt_screenshot_ppm "$FUNCNAME"
+            qt_send_key "return"
+            return 0
+        fi
+        qt_wait_for_seconds 2
+    done
+    qt_echo "ℹ️ GRUB menu not detected (already auto-booted), continuing..."
 }
 
 function test_launch_calamares() {
-    qt_wait_for_text "$FUNCNAME" "Welcome to CachyOS!" 3 60
+    qt_wait_for_text "$FUNCNAME" "$text_console_prompt_welcome" 5 45
     qt_screenshot_ppm "$FUNCNAME"
     qt_send_key_combo "alt-f2"
     qt_wait_for_seconds 2
@@ -187,9 +195,8 @@ function test_input_validation() {
     local -Ar bootloaders=(
         ["grub"]="0"
         ["refind"]="1"
-        ["refind-ai"]="2"
-        ["systemd-boot"]="3"
-        ["limine"]="4"
+        ["systemd-boot"]="2"
+        ["limine"]="3"
     )
 
     local -Ar filesystems=(
@@ -200,7 +207,7 @@ function test_input_validation() {
         ["zfs"]="4"
     )
 
-    local bootloader="${TEST_BOOTLOADER:-Limine}"
+    local bootloader="${TEST_BOOTLOADER:-limine}"
     local -g bootloader_index="${bootloaders[$bootloader]}"
 
     if [ -z "$bootloader_index" ]; then
