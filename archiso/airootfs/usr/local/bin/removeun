@@ -5,7 +5,6 @@ _clean_files() {
 local _files_to_remove=(
   /usr/local/bin/choose-mirror
   /usr/local/bin/prepare-live-desktop.sh
-  /usr/local/bin/removeun-online
   /usr/local/share/livecd-sound
 )
 
