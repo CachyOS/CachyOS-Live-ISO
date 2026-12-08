@@ -1,0 +1,112 @@
+# Install CachyOS using CLI installer in headless mode
+
+function test_description() {
+    cat << EOF
+Do a clean install of CachyOS using the CLI installer (headless mode)
+EOF
+}
+
+function test_setup() {
+    test_user="cachyos"
+    test_password="ILoveCandy"
+}
+
+function test_post_boot_grub() {
+    qt_wait_for_seconds 3
+    for c in $( seq 1 3 ); do
+        qt_echo "🔁 $c / 3 «$text_console_gnu_grub» "
+        qt_screenshot_ppm "$FUNCNAME"
+        if qt_search_screenshot "$FUNCNAME" "$text_console_gnu_grub"; then
+            qt_screenshot_ppm "$FUNCNAME"
+            qt_send_key "return"
+            return 0
+        fi
+        qt_wait_for_seconds 2
+    done
+    qt_echo "ℹ️ GRUB menu not detected (already auto-booted), continuing..."
+}
+
+function test_wait_for_desktop() {
+    qt_wait_for_text "$FUNCNAME" "$text_console_prompt_welcome" 5 45
+    qt_screenshot_ppm "$FUNCNAME"
+}
+
+function test_open_terminal() {
+    qt_send_key_combo "alt-f2"
+    qt_wait_for_seconds 2
+    qt_screenshot_ppm "$FUNCNAME"
+    qt_send_string_return "konsole"
+    qt_wait_for_seconds 4
+    qt_screenshot_ppm "$FUNCNAME"
+}
+
+function test_generate_config_and_install() {
+    local bootloader="${TEST_BOOTLOADER:-grub}"
+    local filesystem="${TEST_FILESYSTEM:-btrfs}"
+    local saved_delay="${QEMU_INSERT_DELAY:-0.2}"
+    QEMU_INSERT_DELAY="0.08"
+
+    # Use generate-installer-config.sh if present on the ISO; fall back to jq for older ISOs
+    qt_send_string_return "if command -v generate-installer-config.sh >/dev/null; then TEST_BOOTLOADER=$bootloader TEST_FILESYSTEM=$filesystem generate-installer-config.sh; else jq -n '{install_type:\"simple\",headless_mode:true,allow_auto_partition:true,device:\"/dev/vda\",fs_name:\"$filesystem\",hostname:\"cachyos\",locale:\"en_US.UTF-8\",xkbmap:\"us\",timezone:\"America/New_York\",user_name:\"$test_user\",user_pass:\"$test_password\",user_shell:\"/bin/bash\",root_pass:\"$test_password\",kernel:\"linux-cachyos\",desktop:\"kde\",bootloader:\"$bootloader\"}' > settings.json; fi"
+    qt_wait_for_seconds 2
+    qt_screenshot_ppm "$FUNCNAME"
+
+    # Clear typed command line, inhibit screen blanking, and print distinct completion/failure markers
+    qt_send_string_return "clear && test -s settings.json && sudo systemd-inhibit cachyos-installer && echo \"CLI install\" completed || echo \"CLI install\" failed"
+    QEMU_INSERT_DELAY="$saved_delay"
+    qt_wait_for_seconds 2
+    qt_screenshot_ppm "$FUNCNAME"
+}
+
+function test_wait_for_completion() {
+    local retries=30
+    local interval=60
+
+    for c in $( seq 1 $retries ); do
+        qt_echo "🔁 $c / $retries «$text_cli_install_done» "
+        qt_screenshot_ppm "$FUNCNAME"
+        if qt_search_screenshot "$FUNCNAME" "$text_cli_install_done"; then
+            qt_screenshot_ppm "$FUNCNAME"
+            return 0
+        fi
+        local screenshot_count
+        screenshot_count=$(printf "%04d" "$QT_SCREENSHOT_COUNT")
+        local ocrfile="$QT_RESULTS/screenshot_${screenshot_count}_${FUNCNAME}.txt"
+        if [ -f "$ocrfile" ] && grep -q -- "$text_cli_install_failed" "$ocrfile"; then
+            qt_test_fail "CLI installer reported failure in screenshot «$QT_SCREENSHOT_COUNT»"
+        fi
+        qt_wait_for_seconds "$interval"
+    done
+
+    qt_test_fail "Couldn't find text «$text_cli_install_done» in screenshot «$QT_SCREENSHOT_COUNT» after $retries retries"
+}
+
+function test_power_off_vm() {
+    qt_poweroff_vm
+}
+
+function test_input_validation() {
+    local -Ar bootloaders=(["grub"]=1 ["refind"]=1 ["systemd-boot"]=1 ["limine"]=1)
+    local -Ar filesystems=(["btrfs"]=1 ["xfs"]=1 ["ext4"]=1 ["f2fs"]=1 ["zfs"]=1)
+
+    local bootloader="${TEST_BOOTLOADER:-grub}"
+    [ -z "${bootloaders[$bootloader]+x}" ] && { qt_echo "🚨 Unknown bootloader: $bootloader"; exit 1; }
+    qt_echo "✅ Bootloader: $bootloader"
+
+    local filesystem="${TEST_FILESYSTEM:-btrfs}"
+    [ -z "${filesystems[$filesystem]+x}" ] && { qt_echo "🚨 Unknown filesystem: $filesystem"; exit 1; }
+    qt_echo "✅ Filesystem: $filesystem"
+}
+
+function test_install_cli() {
+    test_input_validation
+    test_setup
+    test_post_boot_grub
+    test_wait_for_desktop
+    test_open_terminal
+    test_generate_config_and_install
+    test_wait_for_completion
+    test_power_off_vm
+}
+
+test_description
