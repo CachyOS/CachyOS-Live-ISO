@@ -97,7 +97,7 @@ jobs:
           path: /srv/gha/liveiso/${{ github.run_id }}/*
 
   quicktest:
-    name: Testing (${{ matrix.bootloader }} / ${{ matrix.filesystem }})
+    name: Testing (${{ matrix.installer }} / ${{ matrix.bootloader }} / ${{ matrix.filesystem }})
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
     needs: build
     container:
@@ -109,6 +109,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
+        installer: [calamares, cli]
         bootloader: [grub, systemd-boot, refind, limine]
         filesystem: [btrfs, xfs, ext4, f2fs, zfs]
     steps:
@@ -168,7 +169,7 @@ jobs:
       - name: Run quicktest
         id: quicktest
         run: |
-          ./quicktest/quicktest test_install_calamares cachyos dailylive
+          ./quicktest/quicktest test_install_${{ matrix.installer }} cachyos dailylive
         env:
           QT_NOTIFY: "false"
           QT_OPEN_RESULTS: "false"
@@ -185,5 +186,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cachyos-desktop-linux-results-${{needs.build.outputs.builddate}}-${{ matrix.bootloader }}-${{ matrix.filesystem }}
+          name: cachyos-desktop-linux-results-${{needs.build.outputs.builddate}}-${{ matrix.installer }}-${{ matrix.bootloader }}-${{ matrix.filesystem }}
           path: results/*
